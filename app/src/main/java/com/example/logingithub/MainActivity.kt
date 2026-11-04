@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.logingithub.ui.theme.LoginGitHubTheme
+import com.google.android.gms.ads.MobileAds
 import kotlinx.coroutines.launch
 
 private val Azul = Color(0xFF355CE7)
@@ -40,6 +41,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Inicializar Google AdMob
+        MobileAds.initialize(this)
 
         setContent {
             LoginGitHubTheme {
@@ -161,7 +165,15 @@ fun MenuPrincipal(
     }
 
     Scaffold(
-        containerColor = Fondo
+    containerColor = Fondo,
+    
+        bottomBar = {
+            BannerAd(
+                modifier = Modifier
+                    .fillMaxWidth()
+            )
+        }
+
     ) { innerPadding ->
 
         Column(
