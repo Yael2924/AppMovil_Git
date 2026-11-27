@@ -15,6 +15,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LoginGitHub">
+
+        <!-- Añadir: App ID de AdMob (prueba) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-1561487144196279~8494487478" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

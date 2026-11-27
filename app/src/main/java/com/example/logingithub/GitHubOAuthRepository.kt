@@ -28,6 +28,17 @@ data class GitHubUser(
     val profileUrl: String
 )
 
+data class GitHubStats(
+    val login: String,
+    val name: String?,
+    val avatarUrl: String?,
+    val profileUrl: String,
+    val publicRepos: Int,
+    val followers: Int,
+    val following: Int,
+    val bio: String?
+)
+
 class GitHubOAuthRepository {
 
     companion object {
@@ -209,6 +220,106 @@ class GitHubOAuthRepository {
             "No se pudo conectar con GitHub después de varios intentos. Revisa tu conexión y vuelve a intentar.",
             cause
         )
+    }
+
+    suspend fun getGitHubStats(
+        accessToken: String
+    ): GitHubStats {
+        var lastNetworkError: IOException? = null
+        for (attempt in 0 until 3) {
+            try {
+                return withContext(Dispatchers.IO) {
+                    fetchGitHubStats(accessToken)
+                }
+            } catch (e: UnknownHostException) {
+                lastNetworkError = e
+            } catch (e: SocketTimeoutException) {
+                lastNetworkError = e
+            } catch (e: ConnectException) {
+                lastNetworkError = e
+            }
+            if (attempt < 2) {
+                delay(2000L * (attempt + 1))
+            }
+        }
+
+        val cause = lastNetworkError
+        if (cause is UnknownHostException) {
+            throw IOException(
+                "Android no puede resolver github.com. Revisa la conexión a Internet o el DNS del dispositivo.",
+                cause
+            )
+        }
+        throw IOException(
+            "No se pudieron obtener las estadísticas de GitHub. Revisa tu conexión.",
+            cause
+        )
+    }
+
+    private fun fetchGitHubStats(
+        accessToken: String
+    ): GitHubStats {
+        val connection =
+            (URL(USER_URL).openConnection() as HttpURLConnection)
+
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+
+            connection.setRequestProperty(
+                "Authorization",
+                "Bearer $accessToken"
+            )
+            connection.setRequestProperty(
+                "Accept",
+                "application/vnd.github+json"
+            )
+            connection.setRequestProperty(
+                "X-GitHub-Api-Version",
+                "2022-11-28"
+            )
+            connection.setRequestProperty(
+                "User-Agent",
+                "LoginGitHub-Android"
+            )
+
+            val status = connection.responseCode
+            val stream = if (status in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+
+            val body = stream?.bufferedReader()?.use {
+                it.readText()
+            }.orEmpty()
+
+            if (status !in 200..299) {
+                throw IOException(
+                    "No se pudieron leer las estadísticas de GitHub " +
+                            "(HTTP $status)."
+                )
+            }
+
+            val json = JSONObject(body)
+
+            return GitHubStats(
+                login = json.getString("login"),
+                name = json.optString("name")
+                    .takeUnless { it.isBlank() || it == "null" },
+                avatarUrl = json.optString("avatar_url")
+                    .takeUnless { it.isBlank() || it == "null" },
+                profileUrl = json.getString("html_url"),
+                publicRepos = json.optInt("public_repos", 0),
+                followers = json.optInt("followers", 0),
+                following = json.optInt("following", 0),
+                bio = json.optString("bio")
+                    .takeUnless { it.isBlank() || it == "null" }
+            )
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun fetchAuthenticatedUser(
